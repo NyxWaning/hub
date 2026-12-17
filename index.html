@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nyx · 优质推荐</title>
+<meta name="description" content="大量优质网站汇集，分类导航，点击直达">
+<link rel="icon" href="img.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-icon" src="img.jpg" alt="Nyx 图标">
+    <div class="brand-text">
+      <h1>Nyx · 优质推荐</h1>
+      <p>大量优质网站汇集</p>
+    </div>
+  </div>
+
+  <!-- 手机端：顶部底部横向选择 -->
+  <div class="m-picker">
+    <span class="m-picker-label">分类</span>
+    <div class="m-tabs" id="mTabs" role="tablist" aria-label="站点分类"></div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 电脑端：左侧竖向选择 -->
+  <aside class="side" aria-label="站点分类">
+    <div class="side-title">分类</div>
+    <nav class="side-list" id="sideList"></nav>
+  </aside>
+
+  <main class="main">
+    <div class="main-head">
+      <h2 id="curName">全部站点</h2>
+      <span id="curCount" class="count"></span>
+    </div>
+    <div id="content"></div>
+    <footer class="foot">
+      <p>Nyx · 优质推荐 — 收录 <span id="totalCount"></span> 个站点，点击直达</p>
+      <p class="foot-sub">部分站点需境外网络访问，请按当地法律法规合理使用</p>
+    </footer>
+  </main>
+</div>
+
+<!-- 电脑端 Tooltip -->
+<div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true">
+  <div class="tt-name"></div>
+  <div class="tt-desc"></div>
+  <div class="tt-url"></div>
+</div>
+
+<!-- 手机端详情浮窗 -->
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-mask" id="sheetMask"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName">
+    <div class="sheet-head">
+      <div class="sheet-icon" id="sheetIcon"></div>
+      <div class="sheet-title">
+        <h3 id="sheetName"></h3>
+        <div class="sheet-cat" id="sheetCat"></div>
+      </div>
+      <button class="sheet-close" id="sheetClose" aria-label="关闭">×</button>
+    </div>
+    <p class="sheet-desc" id="sheetDesc"></p>
+    <div class="sheet-url" id="sheetUrl"></div>
+    <div class="sheet-foot">
+      <button class="sheet-cancel" id="sheetCancel">关闭</button>
+      <a class="sheet-go" id="sheetGo" href="#" target="_blank" rel="noopener noreferrer">前往</a>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
