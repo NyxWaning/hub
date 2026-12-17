@@ -26,6 +26,7 @@
   var sheetGo = document.getElementById('sheetGo');
 
   var active = -1; // -1 = 全部站点，其余为分组索引
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -66,10 +67,10 @@
   /* ---------- 顶部（手机）横排 ---------- */
   function renderTabs() {
     var html = '';
-    html += '<button class="m-tab' + (active === -1 ? ' active' : '') + '" data-idx="-1" role="tab" aria-selected="' + (active === -1) + '">' +
+    html += '<button class="m-tab' + (active === -1 ? ' active' : '') + '" data-idx="-1" role="tab" aria-selected="' + (active === -1) + '" style="--d:0ms">' +
       '<span class="dot" style="--c:#3b7ddd"></span>全部</button>';
     DATA.forEach(function (g, i) {
-      html += '<button class="m-tab' + (active === i ? ' active' : '') + '" data-idx="' + i + '" role="tab" aria-selected="' + (active === i) + '" style="--c:' + g.color + '">' +
+      html += '<button class="m-tab' + (active === i ? ' active' : '') + '" data-idx="' + i + '" role="tab" aria-selected="' + (active === i) + '" style="--c:' + g.color + ';--d:' + (i + 1) * 35 + 'ms">' +
         '<span class="dot"></span>' + g.name + '</button>';
     });
     mTabs.innerHTML = html;
@@ -77,10 +78,10 @@
 
   /* ---------- 左侧（电脑）竖排 ---------- */
   function renderSide() {
-    var html = '<button class="side-btn' + (active === -1 ? ' active' : '') + '" data-idx="-1">' +
+    var html = '<button class="side-btn' + (active === -1 ? ' active' : '') + '" data-idx="-1" style="--d:0ms">' +
       '<span class="dot" style="--c:#3b7ddd"></span>全部站点<span class="cnt" id="allCnt"></span></button>';
     DATA.forEach(function (g, i) {
-      html += '<button class="side-btn' + (active === i ? ' active' : '') + '" data-idx="' + i + '" style="--c:' + g.color + '">' +
+      html += '<button class="side-btn' + (active === i ? ' active' : '') + '" data-idx="' + i + '" style="--c:' + g.color + ';--d:' + (i + 1) * 40 + 'ms">' +
         '<span class="dot"></span>' + g.name + '<span class="cnt">' + countOf(g) + '</span></button>';
     });
     sideList.innerHTML = html;
@@ -105,18 +106,20 @@
     var groups = active === -1 ? DATA : [DATA[active]];
     var html = '';
     var total = 0;
+    var order = 0;
     groups.forEach(function (g, gi) {
       var gIdx = active === -1 ? gi : active;
-      html += '<div class="cat-block" style="' + colorVars(g) + '">';
+      html += '<div class="cat-block reveal" style="' + colorVars(g) + ';animation-delay:' + Math.min(order * 18, 360) + 'ms">';
       g.subs.forEach(function (sub, si) {
         html += '<div class="cat-title" style="--c:' + g.color + '">' + esc(sub.title) + '</div>';
         html += '<div class="grid">';
         sub.items.forEach(function (item, ii) {
           total++;
-          html += '<button class="site-btn" data-g="' + gIdx + '" data-s="' + si + '" data-i="' + ii + '" style="' + colorVars(g) + '" aria-label="' + esc(item.name) + '">' +
+          html += '<button class="site-btn" data-g="' + gIdx + '" data-s="' + si + '" data-i="' + ii + '" style="' + colorVars(g) + ';--d:' + (order % 16) * 26 + 'ms" aria-label="' + esc(item.name) + '">' +
             '<span class="site-icon' + (item.icon.length >= 2 ? ' small' : '') + '">' + esc(item.icon) + '</span>' +
             '<span class="site-name">' + esc(item.name) + '</span>' +
             '</button>';
+          order++;
         });
         html += '</div>';
       });
@@ -127,11 +130,44 @@
 
     if (active === -1) {
       curName.textContent = '全部站点';
-      curCount.textContent = '共 ' + total + ' 个';
     } else {
       curName.textContent = DATA[active].name;
-      curCount.textContent = '共 ' + total + ' 个';
     }
+    animateCount(curCount, total);
+  }
+
+  /* ---------- 数字滚动 ---------- */
+  function animateCount(el, target) {
+    if (reduceMotion || !el || !el.animate) {
+      el.textContent = '共 ' + target + ' 个';
+      return;
+    }
+    var from = parseInt(el.getAttribute('data-last') || '0', 10) || 0;
+    el.setAttribute('data-last', target);
+    var start = null;
+    var dur = 480;
+    function tick(ts) {
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var e = 1 - Math.pow(1 - p, 3);
+      var v = Math.round(from + (target - from) * e);
+      el.textContent = '共 ' + v + ' 个';
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    if (el._raf) cancelAnimationFrame(el._raf);
+    el._raf = requestAnimationFrame(tick);
+  }
+
+  // 扫描线：每次切换分类，给主区加一道扫光
+  function playSweep() {
+    if (reduceMotion) return;
+    var old = document.getElementById('sweepLine');
+    if (old) old.remove();
+    var line = document.createElement('div');
+    line.id = 'sweepLine';
+    line.className = 'sweep-line';
+    content.appendChild(line);
+    setTimeout(function () { if (line.parentNode) line.parentNode.removeChild(line); }, 700);
   }
 
   /* ---------- 应用选择 ---------- */
@@ -140,6 +176,7 @@
     renderTabs();
     renderSide();
     renderContent();
+    playSweep();
     hideTooltip();
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -241,6 +278,13 @@
 
     sheetWrap.hidden = false;
     document.body.style.overflow = 'hidden';
+    // 重启入场动画（元素 repeated 打开时动画不自动播放）
+    var sheet = sheetWrap.querySelector('.sheet');
+    if (sheet && !reduceMotion) {
+      sheet.style.animation = 'none';
+      void sheet.offsetWidth;
+      sheet.style.animation = '';
+    }
   }
 
   function closeSheet() {
@@ -250,6 +294,22 @@
   }
 
   /* ---------- 事件绑定 ---------- */
+
+  // 按钮涟漪：在点击位置扩散一圈光
+  function ripple(btn, e) {
+    if (reduceMotion) return;
+    var r = btn.getBoundingClientRect();
+    var size = Math.max(r.width, r.height) * 1.6;
+    var x = (e && typeof e.clientX === 'number' ? e.clientX : r.left + r.width / 2) - r.left - size / 2;
+    var y = (e && typeof e.clientY === 'number' ? e.clientY : r.top + r.height / 2) - r.top - size / 2;
+    var sp = document.createElement('span');
+    sp.className = 'ripple';
+    sp.style.width = sp.style.height = size + 'px';
+    sp.style.left = x + 'px';
+    sp.style.top = y + 'px';
+    btn.appendChild(sp);
+    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 620);
+  }
 
   // 手机顶部横排：点分类直接切换
   mTabs.addEventListener('click', function (e) {
@@ -288,6 +348,9 @@
     var gIdx = +btn.getAttribute('data-g');
     var sIdx = +btn.getAttribute('data-s');
     var iIdx = +btn.getAttribute('data-i');
+
+    // 点击涟漪（手机点按和电脑点击都有效）
+    ripple(btn, e);
 
     if (isDesktopLayout()) {
       // 电脑端：点击直接打开
@@ -328,6 +391,7 @@
 
   // 初始化
   totalCount.textContent = DATA.reduce(function (a, g) { return a + countOf(g); }, 0);
+  curCount.setAttribute('data-last', '0');
   renderTabs();
   renderSide();
   renderContent();
