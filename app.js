@@ -27,6 +27,7 @@
 
   var active = -1; // -1 = 全部站点，其余为分组索引
   var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var firstPaint = true; // 仅首次渲染播放入场错开动画，之后切换不再批量重播
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -67,10 +68,10 @@
   /* ---------- 顶部（手机）横排 ---------- */
   function renderTabs() {
     var html = '';
-    html += '<button class="m-tab' + (active === -1 ? ' active' : '') + '" data-idx="-1" role="tab" aria-selected="' + (active === -1) + '" style="--d:0ms">' +
+    html += '<button class="m-tab' + (active === -1 ? ' active' : '') + '" data-idx="-1" role="tab" aria-selected="' + (active === -1) + '">' +
       '<span class="dot" style="--c:#3b7ddd"></span>全部</button>';
     DATA.forEach(function (g, i) {
-      html += '<button class="m-tab' + (active === i ? ' active' : '') + '" data-idx="' + i + '" role="tab" aria-selected="' + (active === i) + '" style="--c:' + g.color + ';--d:' + (i + 1) * 35 + 'ms">' +
+      html += '<button class="m-tab' + (active === i ? ' active' : '') + '" data-idx="' + i + '" role="tab" aria-selected="' + (active === i) + '" style="--c:' + g.color + '">' +
         '<span class="dot"></span>' + g.name + '</button>';
     });
     mTabs.innerHTML = html;
@@ -78,10 +79,10 @@
 
   /* ---------- 左侧（电脑）竖排 ---------- */
   function renderSide() {
-    var html = '<button class="side-btn' + (active === -1 ? ' active' : '') + '" data-idx="-1" style="--d:0ms">' +
+    var html = '<button class="side-btn' + (active === -1 ? ' active' : '') + '" data-idx="-1">' +
       '<span class="dot" style="--c:#3b7ddd"></span>全部站点<span class="cnt" id="allCnt"></span></button>';
     DATA.forEach(function (g, i) {
-      html += '<button class="side-btn' + (active === i ? ' active' : '') + '" data-idx="' + i + '" style="--c:' + g.color + ';--d:' + (i + 1) * 40 + 'ms">' +
+      html += '<button class="side-btn' + (active === i ? ' active' : '') + '" data-idx="' + i + '" style="--c:' + g.color + '">' +
         '<span class="dot"></span>' + g.name + '<span class="cnt">' + countOf(g) + '</span></button>';
     });
     sideList.innerHTML = html;
@@ -107,15 +108,22 @@
     var html = '';
     var total = 0;
     var order = 0;
+    var animate = firstPaint && !reduceMotion;
+    var mobile = window.innerWidth <= 760;
+    // 手机端只让靠前几项错开淡入，后面的直接出现，避免一次性启动上百个动画
+    var staggerMax = mobile ? 8 : 16;
     groups.forEach(function (g, gi) {
       var gIdx = active === -1 ? gi : active;
-      html += '<div class="cat-block reveal" style="' + colorVars(g) + ';animation-delay:' + Math.min(order * 18, 360) + 'ms">';
+      html += '<div class="cat-block' + (animate ? ' reveal' : '') + '" style="' + colorVars(g) + '">';
       g.subs.forEach(function (sub, si) {
         html += '<div class="cat-title" style="--c:' + g.color + '">' + esc(sub.title) + '</div>';
         html += '<div class="grid">';
         sub.items.forEach(function (item, ii) {
           total++;
-          html += '<button class="site-btn" data-g="' + gIdx + '" data-s="' + si + '" data-i="' + ii + '" style="' + colorVars(g) + ';--d:' + (order % 16) * 26 + 'ms" aria-label="' + esc(item.name) + '">' +
+          var stagger = animate && order < staggerMax;
+          var cls = 'site-btn' + (stagger ? ' enter' : '');
+          var style = colorVars(g) + (stagger ? ';--d:' + order * 24 + 'ms' : '');
+          html += '<button class="' + cls + '" data-g="' + gIdx + '" data-s="' + si + '" data-i="' + ii + '" style="' + style + '" aria-label="' + esc(item.name) + '">' +
             '<span class="site-icon' + (item.icon.length >= 2 ? ' small' : '') + '">' + esc(item.icon) + '</span>' +
             '<span class="site-name">' + esc(item.name) + '</span>' +
             '</button>';
@@ -127,6 +135,7 @@
     });
     if (!html) html = '<div class="cat-block"><p style="color:#5a6a86">暂无站点</p></div>';
     content.innerHTML = html;
+    firstPaint = false;
 
     if (active === -1) {
       curName.textContent = '全部站点';
@@ -158,9 +167,9 @@
     el._raf = requestAnimationFrame(tick);
   }
 
-  // 扫描线：每次切换分类，给主区加一道扫光
+  // 扫描线：手机端省掉（整屏重绘得不偿失），电脑端保留
   function playSweep() {
-    if (reduceMotion) return;
+    if (reduceMotion || window.innerWidth <= 760) return;
     var old = document.getElementById('sweepLine');
     if (old) old.remove();
     var line = document.createElement('div');
@@ -178,7 +187,7 @@
     renderContent();
     playSweep();
     hideTooltip();
-    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: (reduceMotion || window.innerWidth <= 760) ? 'auto' : 'smooth' });
   }
 
   /* ---------- Tooltip（电脑端悬停） ---------- */
@@ -295,9 +304,9 @@
 
   /* ---------- 事件绑定 ---------- */
 
-  // 按钮涟漪：在点击位置扩散一圈光
+  // 按钮涟漪：在点击位置扩散一圈光（手机端点按即弹浮窗，省掉这层开销）
   function ripple(btn, e) {
-    if (reduceMotion) return;
+    if (reduceMotion || window.innerWidth <= 760) return;
     var r = btn.getBoundingClientRect();
     var size = Math.max(r.width, r.height) * 1.6;
     var x = (e && typeof e.clientX === 'number' ? e.clientX : r.left + r.width / 2) - r.left - size / 2;
